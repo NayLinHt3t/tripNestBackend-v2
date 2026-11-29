@@ -288,4 +288,15 @@ export class PrismaChatRepository implements ChatRepository {
     });
     return !!booking;
   }
+
+  async hasActiveBooking(userId: string, eventId: string): Promise<boolean> {
+    const booking = await this.prisma.booking.findFirst({
+      where: {
+        userId,
+        eventId,
+        status: { in: [Status.PENDING, Status.CONFIRMED] },
+      },
+    });
+    return !!booking;
+  }
 }

@@ -95,12 +95,22 @@ export function createOrganizerRouter(
     }),
   );
 
-  // Update organizer profile by ID (admin function)
+  // Update organizer profile by ID (owner or admin)
   router.patch(
     "/:id",
     asyncHandler(async (req: Request, res: Response) => {
       const { id } = req.params as { id: string };
       const { organizationName, contactNumber, address } = req.body;
+
+      const existing = await organizerService.getProfileById(id);
+      if (!existing) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      if (!isAdmin(req) && existing.userId !== getUserId(req)) {
+        return res
+          .status(403)
+          .json({ error: "You can only change your own organizer profile" });
+      }
 
       const profile = await organizerService.updateProfile(
         id,
@@ -112,11 +122,22 @@ export function createOrganizerRouter(
     }),
   );
 
-  // Delete organizer profile
+  // Delete organizer profile (owner or admin)
   router.delete(
     "/:id",
     asyncHandler(async (req: Request, res: Response) => {
       const { id } = req.params as { id: string };
+
+      const existing = await organizerService.getProfileById(id);
+      if (!existing) {
+        return res.status(404).json({ error: "Profile not found" });
+      }
+      if (!isAdmin(req) && existing.userId !== getUserId(req)) {
+        return res
+          .status(403)
+          .json({ error: "You can only delete your own organizer profile" });
+      }
+
       const deleted = await organizerService.deleteProfile(id);
       if (!deleted) {
         return res.status(404).json({ error: "Profile not found" });

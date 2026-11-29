@@ -64,8 +64,8 @@ export class ReviewService {
       throw new ValidationError("Event ID is required");
     }
 
-    if (data.rating < 1 || data.rating > 5) {
-      throw new ValidationError("Rating must be between 1 and 5");
+    if (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5) {
+      throw new ValidationError("Rating must be between 1 and 5 (whole number)");
     }
 
     // Only users with a confirmed booking may leave a review
@@ -129,8 +129,11 @@ export class ReviewService {
       throw new ForbiddenError("You can only update your own reviews");
     }
 
-    if (data.rating !== undefined && (data.rating < 1 || data.rating > 5)) {
-      throw new ValidationError("Rating must be between 1 and 5");
+    if (
+      data.rating !== undefined &&
+      (!Number.isInteger(data.rating) || data.rating < 1 || data.rating > 5)
+    ) {
+      throw new ValidationError("Rating must be between 1 and 5 (whole number)");
     }
 
     return this.reviewRepository.update(id, data);

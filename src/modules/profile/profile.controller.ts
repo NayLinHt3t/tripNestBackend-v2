@@ -3,9 +3,13 @@ import multer from "multer";
 import { ProfileService } from "./profile.service.js";
 import { UserProfile } from "./profile.entity.js";
 import { uploadImageBuffer } from "../utils/cloudinary.js";
-import { AuthenticatedRequest } from "../auth/auth.middleware.js";
+import { AuthenticatedRequest, hasRole } from "../auth/auth.middleware.js";
 import { asyncHandler, getUserId } from "../../shared/http.js";
-import { ValidationError } from "../../shared/errors.js";
+import {
+  ValidationError,
+  NotFoundError,
+  ForbiddenError,
+} from "../../shared/errors.js";
 
 // Configure multer for file uploads (memory storage)
 const storage = multer.memoryStorage();
@@ -145,12 +149,25 @@ export function createProfileRouter(profileService: ProfileService): Router {
     }),
   );
 
+  // Only the profile's owner or an admin may change or delete it by id
+  const assertCanChangeProfile = async (req: Request, id: string) => {
+    const existing = await profileService.getProfileById(id);
+    if (!existing) {
+      throw new NotFoundError("Profile not found");
+    }
+    const isAdmin = hasRole(req as AuthenticatedRequest, ["ADMIN"]);
+    if (!isAdmin && existing.userId !== getUserId(req)) {
+      throw new ForbiddenError("You can only change your own profile");
+    }
+  };
+
   // Update profile
   router.patch(
     "/:id",
     upload.single("profilePicture"),
     asyncHandler(async (req: Request, res: Response) => {
       const { id } = req.params as { id: string };
+      await assertCanChangeProfile(req, id);
       const email = (req as AuthenticatedRequest).user?.email;
       const { fullName, phone, dateOfBirth, gender } = req.body;
       const profilePictureUrl = await uploadProfilePicture(req);
@@ -172,6 +189,7 @@ export function createProfileRouter(profileService: ProfileService): Router {
     "/:id",
     asyncHandler(async (req: Request, res: Response) => {
       const { id } = req.params as { id: string };
+      await assertCanChangeProfile(req, id);
       const deleted = await profileService.deleteProfile(id);
       if (!deleted) {
         return res.status(404).json({ error: "Profile not found" });

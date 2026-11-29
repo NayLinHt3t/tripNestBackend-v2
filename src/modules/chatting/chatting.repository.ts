@@ -42,4 +42,5 @@ export interface ChatRepository {
 
   // Booking verification
   hasConfirmedBooking(userId: string, eventId: string): Promise<boolean>;
+  hasActiveBooking(userId: string, eventId: string): Promise<boolean>;
 }

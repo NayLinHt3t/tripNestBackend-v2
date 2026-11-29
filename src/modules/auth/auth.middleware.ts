@@ -50,6 +50,16 @@ export function createAuthMiddleware(authService: AuthService) {
         return;
       }
 
+      const accountStatus = await authService.getAccountStatus(payload.userId);
+      if (accountStatus === "NOT_FOUND") {
+        res.status(401).json({ error: "Invalid or expired token" });
+        return;
+      }
+      if (accountStatus === "BANNED") {
+        res.status(403).json({ error: "This account has been banned" });
+        return;
+      }
+
       req.user = payload;
       next();
     } catch (error) {

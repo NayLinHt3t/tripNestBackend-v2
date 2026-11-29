@@ -59,6 +59,33 @@ export class ChatService {
   }
 
   /**
+   * Remove a user from an event's chat after a booking is cancelled, unless
+   * they still have another PENDING/CONFIRMED booking for the event or they
+   * are the event's organizer.
+   */
+  async removeMemberAfterCancellation(
+    eventId: string,
+    userId: string,
+  ): Promise<void> {
+    const room = await this.chatRepository.findRoomByEventId(eventId);
+    if (!room?.id) return;
+
+    const organizerUserId =
+      await this.chatRepository.getEventOrganizerUserId(eventId);
+    if (organizerUserId === userId) return;
+
+    if (await this.chatRepository.hasActiveBooking(userId, eventId)) return;
+
+    const member = await this.chatRepository.findMemberByRoomAndUser(
+      room.id,
+      userId,
+    );
+    if (member) {
+      await this.chatRepository.removeMember(room.id, userId);
+    }
+  }
+
+  /**
    * Ensure a chat room exists for an event and add the organizer as a member.
    */
   async ensureOrganizerRoomForEvent(eventId: string): Promise<ChatRoom> {

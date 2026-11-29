@@ -138,6 +138,15 @@ export class EventService {
       throw new ValidationError("Event location cannot exceed 255 characters");
     }
 
+    // Validate booking type (Prisma enum: INSTANT | MANUAL)
+    if (
+      data.bookingType !== undefined &&
+      data.bookingType !== null &&
+      !["INSTANT", "MANUAL"].includes(data.bookingType)
+    ) {
+      throw new ValidationError("bookingType must be INSTANT or MANUAL");
+    }
+
     // Validate provided mood or auto-categorize
     if (data.mood) {
       if (!isValidMood(data.mood)) {
@@ -228,18 +237,18 @@ export class EventService {
       throw new NotFoundError("Event not found");
     }
 
-    // Check for active bookings
+    // Check for active bookings (PENDING requests also hold seats)
     if (this.prisma) {
       const bookingCount = await this.prisma.booking.count({
         where: {
           eventId: id,
-          status: "CONFIRMED",
+          status: { in: ["CONFIRMED", "PENDING"] },
         },
       });
 
       if (bookingCount > 0) {
         throw new ValidationError(
-          "Cannot delete event with confirmed bookings. Cancel bookings first.",
+          "Cannot delete event with confirmed bookings or pending requests. Cancel them first, or cancel the event instead.",
         );
       }
     }

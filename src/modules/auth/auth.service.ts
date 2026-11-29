@@ -114,6 +114,20 @@ export class AuthService {
     });
   }
 
+  /**
+   * Current state of the account behind a token. A token stays valid for 7
+   * days, so bans and deleted accounts must be checked on every request,
+   * not only at login.
+   */
+  async getAccountStatus(
+    userId: string,
+  ): Promise<"ACTIVE" | "BANNED" | "NOT_FOUND"> {
+    if (!this.userRepository) return "ACTIVE";
+    const user = await this.userRepository.findById(userId);
+    if (!user) return "NOT_FOUND";
+    return user.isBanned ? "BANNED" : "ACTIVE";
+  }
+
   async verifyToken(token: string): Promise<AuthPayload | null> {
     try {
       if (await this.isTokenBlacklisted(token)) {

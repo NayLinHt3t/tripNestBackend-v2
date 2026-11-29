@@ -228,14 +228,37 @@ export class PrismaEventRepository implements EventRepository {
     }
   }
 
+  /**
+   * Delete an event together with the rows that point at it (chat room,
+   * images, cancelled bookings, reviews). EventService.deleteEvent refuses
+   * events that still have PENDING or CONFIRMED bookings, and those are left
+   * untouched here, so the delete fails instead of removing them.
+   */
   async delete(id: string): Promise<boolean> {
     try {
-      await this.prisma.event.delete({
-        where: { id },
-      });
+      await this.prisma.$transaction([
+        this.prisma.chatMessage.deleteMany({ where: { chatRoom: { eventId: id } } }),
+        this.prisma.chatMember.deleteMany({ where: { chatRoom: { eventId: id } } }),
+        this.prisma.chatRoom.deleteMany({ where: { eventId: id } }),
+        this.prisma.sentimentResult.deleteMany({ where: { review: { eventId: id } } }),
+        this.prisma.sentimentJob.deleteMany({ where: { review: { eventId: id } } }),
+        this.prisma.review.deleteMany({ where: { eventId: id } }),
+        this.prisma.booking.deleteMany({
+          where: { eventId: id, status: Status.CANCELLED },
+        }),
+        this.prisma.eventImages.deleteMany({ where: { eventId: id } }),
+        this.prisma.event.delete({ where: { id } }),
+      ]);
       return true;
-    } catch {
-      return false;
+    } catch (error) {
+      // P2025: the event no longer exists. Anything else is a real failure.
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === "P2025"
+      ) {
+        return false;
+      }
+      throw error;
     }
   }
 }

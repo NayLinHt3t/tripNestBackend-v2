@@ -124,12 +124,31 @@ export class BookingService {
       throw new NotFoundError("Booking not found");
     }
 
+    // Only a PENDING booking can be confirmed. Re-confirming a CANCELLED
+    // booking would take back seats that may already belong to someone else.
+    if (booking.status !== Status.PENDING) {
+      throw new ValidationError(
+        `Only pending bookings can be confirmed (this booking is ${booking.status.toLowerCase()})`,
+      );
+    }
+
+    const event = await this.bookingRepository.findEventById(booking.eventId);
+    if (!event) {
+      throw new NotFoundError("Event not found");
+    }
+    if (event.status !== "CONFIRMED") {
+      throw new ValidationError("Bookings can only be confirmed for confirmed events");
+    }
+
+    // countConfirmedTickets counts PENDING + CONFIRMED, so this booking's seats
+    // are already included. It only goes over if capacity was lowered later.
+    const reservedTickets = await this.bookingRepository.countConfirmedTickets(booking.eventId);
+    if (reservedTickets > event.capacity) {
+      throw new ValidationError("Not enough tickets available");
+    }
+
     // If prices are not set, calculate them
     if (!booking.unitPrice || !booking.totalPrice) {
-      const event = await this.bookingRepository.findEventById(booking.eventId);
-      if (!event) {
-        throw new NotFoundError("Event not found");
-      }
       booking.calculateTotalPrice(event.price);
     }
 
@@ -158,7 +177,14 @@ export class BookingService {
     }
 
     booking.status = Status.CANCELLED;
-    return this.bookingRepository.save(booking);
+    const saved = await this.bookingRepository.save(booking);
+
+    // A cancelled booking no longer gives access to the event chat
+    if (this.chatService) {
+      await this.chatService.removeMemberAfterCancellation(saved.eventId, saved.userId);
+    }
+
+    return saved;
   }
 
   async updateBooking(
@@ -183,13 +209,16 @@ export class BookingService {
       throw new NotFoundError("Event not found");
     }
 
-    // Count confirmed tickets excluding this booking's current count
-    const confirmedTickets = await this.bookingRepository.countConfirmedTickets(booking.eventId);
-    const otherConfirmed = booking.status === "CONFIRMED"
-      ? confirmedTickets - booking.ticketCounts
-      : confirmedTickets;
+    // countConfirmedTickets counts PENDING + CONFIRMED bookings, so take this
+    // booking's own current tickets out before adding the new count.
+    const reservedTickets = await this.bookingRepository.countConfirmedTickets(booking.eventId);
+    const holdsSeats =
+      booking.status === Status.PENDING || booking.status === Status.CONFIRMED;
+    const otherReserved = holdsSeats
+      ? reservedTickets - booking.ticketCounts
+      : reservedTickets;
 
-    if (otherConfirmed + ticketCounts > event.capacity) {
+    if (otherReserved + ticketCounts > event.capacity) {
       throw new ValidationError("Not enough tickets available");
     }
 

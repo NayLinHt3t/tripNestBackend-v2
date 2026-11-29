@@ -184,7 +184,9 @@ export class AdminService {
       );
     }
 
-    const result = await this.prisma.event.delete({ where: { id: eventId } });
+    // Same delete path as organizers: removes the chat room, images, cancelled
+    // bookings and reviews too, which a plain event.delete would trip over.
+    const result = await this.eventService.deleteEvent(eventId);
 
     await this.logModerationAction({
       entityType: "EVENT",
