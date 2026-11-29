@@ -1,0 +1,40 @@
+# Render Blueprint for the TripNest backend API
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: tripnest-api
+    runtime: node
+    plan: free
+    # Closest Render region to the Supabase database (ap-south-1, Mumbai)
+    region: singapore
+    # --include=dev installs TypeScript and the Prisma CLI, which the build needs.
+    # Free instances can't use preDeployCommand, so migrations run at the end of the build.
+    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
+    startCommand: npm start
+    # GET / serves docs/api.html, so it works as the health check
+    healthCheckPath: /
+    autoDeployTrigger: commit
+    envVars:
+      # Supabase "Session pooler" string (port 5432). Keep ?sslmode=require at the end.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      - key: GMAIL_USER
+        sync: false
+      - key: GMAIL_APP_PASSWORD
+        sync: false
+      # Sentiment API URL. Must be a public URL, not 127.0.0.1.
+      - key: AI_API
+        sync: false
+      # Your deployed frontend URL(s), added to CORS
+      - key: FRONTEND_URL
+        sync: false
+      - key: ADMIN_DASHBOARD_URL
+        sync: false
