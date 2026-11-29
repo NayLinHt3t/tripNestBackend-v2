@@ -7,9 +7,9 @@ services:
     plan: free
     # Closest Render region to the Supabase database (ap-south-1, Mumbai)
     region: singapore
-    # --include=dev installs TypeScript and the Prisma CLI, which the build needs.
+    # --include=dev installs TypeScript and the Prisma CLI. "npm run build" runs prisma generate first.
     # Free instances can't use preDeployCommand, so migrations run at the end of the build.
-    buildCommand: npm ci --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy
+    buildCommand: npm ci --include=dev && npm run build && npx prisma migrate deploy
     startCommand: npm start
     # GET / serves docs/api.html, so it works as the health check
     healthCheckPath: /
